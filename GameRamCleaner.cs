@@ -3,6 +3,7 @@
 // Programs that still show a window after a polite close request (for example
 // a "save changes?" prompt) are left open so no work is lost.
 // Run with /dry to list what would close without closing anything.
+// Extra programs to keep: one path fragment per line in keep.txt beside the exe.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -33,7 +34,7 @@ class GameRamCleaner
     static readonly string[] KeepPaths = {
         @"\Discord",
         // Games and launchers
-        @"\steamapps\", @"\Steam\", @"D:\games\", @"\Riot Games\", @"\Epic Games\",
+        @"\steamapps\", @"\Steam\", @"\games\", @"\Riot Games\", @"\Epic Games\",
         @"\XboxGames\", @"D:\WindowsApps\", @"\Rockstar Games\", @"\Electronic Arts\",
         @"\EA Games\", @"\Ubisoft\", @"\Battle.net\", @"\GOG Galaxy\", @"\FiveM",
         @"\Roblox\", @"Minecraft", @"\javaw.exe", @"GamingApp", @"GamingServices",
@@ -65,13 +66,26 @@ class GameRamCleaner
         return text.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
+    static readonly string[] UserKeep = LoadKeepFile();
+
+    static string[] LoadKeepFile()
+    {
+        try
+        {
+            string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "keep.txt");
+            return File.ReadAllLines(file).Select(l => l.Trim())
+                       .Where(l => l.Length > 0 && !l.StartsWith("#")).ToArray();
+        }
+        catch { return new string[0]; } // no keep file
+    }
+
     static bool ShouldClose(string name, string path)
     {
         if (string.IsNullOrEmpty(path)) return false; // protected or unknown
         string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
         if (path.StartsWith(win, StringComparison.OrdinalIgnoreCase)) return false;
         if (AlwaysClose.Contains(name, StringComparer.OrdinalIgnoreCase)) return true;
-        return !KeepPaths.Any(k => Has(path, k));
+        return !KeepPaths.Concat(UserKeep).Any(k => Has(path, k));
     }
 
     // Programs to close in this user session: name -> process ids.
